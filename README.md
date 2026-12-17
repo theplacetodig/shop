@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Back-office THE PLACE TO DIG (privé)
 
-## Getting Started
+Outil interne qui regroupe les 4 comptes vendeur Discogs, le stock par déposant et le calcul des commissions du contrat de dépôt-vente.
 
-First, run the development server:
+- `src/lib/commission.ts` : règles du contrat (30 % Discogs, 40 % direct, forfait 2,50 € sous 12 €, frais 14,5 % sur Discogs) et tests (`npm test`).
+- `src/lib/discogs.ts` : client Discogs côté serveur (stock, commandes, identité), espacement des appels pour la limite de 60 req/min.
+- `supabase/migrations/0001_init.sql` : schéma (comptes, déposants, disques, ventes, décomptes) avec RLS réservée aux administrateurs.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Secrets (jamais dans le code)
+Variables d'environnement à définir chez l'hébergeur :
+- `DISCOGS_TOKEN_6288901`, `DISCOGS_TOKEN_25847715`, `DISCOGS_TOKEN_26629669`, `DISCOGS_TOKEN_4724882`
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Conditions Discogs
+Usage privé des données de vente et des images. Afficher « Data provided by Discogs » avec lien et la mention de non-affiliation. Données rafraîchies à moins de 6 h.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Écrans
+- `/login` : connexion par lien e-mail (aucune inscription possible ; seuls les comptes listés dans `app_admins` entrent).
+- `/` : ventes et commissions du trimestre, montant à reverser par déposant, état des synchros, disques sans déposant.
+- `/stock` : stock unifié des comptes Discogs, filtres par déposant, statut, recherche.
+- `/deposants` et `/deposants/[code]` : fiches déposants (stock, ventes, à reverser, décompte).
+- `/ventes/nouvelle` : saisie d'une vente directe (40 %, forfait 2,50 € sous 12 €).
+- `/decompte/[code]?debut=AAAA-MM-JJ&fin=AAAA-MM-JJ` : décompte au format Excel (CSV ; séparateur `;`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Rattacher un disque à un déposant
+Mettre le code du déposant (ex. `LB`) dans le champ privé « Location » (ou « External ID ») de l'annonce Discogs.
 
-## Learn More
+## Synchro
+`/api/sync` (protégé par `CRON_SECRET`). Sur l'offre gratuite Vercel, une tâche planifiée tourne une fois par jour (`vercel.json`). Les conditions Discogs demandent des données de moins de 6 h : prévoir une planification plus fréquente (Supabase `pg_cron` + `pg_net`, ou offre Vercel Pro).
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Mise en route (après accord)
+1. Créer un projet Supabase, exécuter `supabase/migrations/0001_init.sql`.
+2. Créer l'utilisateur de Carlos dans Supabase Auth, puis `insert into app_admins values ('<uuid>')`.
+3. Ajouter les déposants dans `/deposants` (les données personnelles ne sont pas dans le code).
+4. Déployer sur Vercel avec les variables d'environnement ci-dessus.
